@@ -1,0 +1,72 @@
+{
+    // Voice Casting - Recitations. Read a passage aloud in cast mode, then cast: the more of it
+    // you read, the stronger that cast. Easiest edited in game: MCM, Voice Casting, Add-ons,
+    // Recitations (there you can also add one from a text file, typed text or a book you carry,
+    // have items teach them, and have items or perks lend their power). Editing in game rewrites
+    // this file without these notes. Edits made here apply the next time the game starts.
+    //
+    // To add your own: put a plain text file in the VoiceCastingRecitations folder beside this
+    // file and add an entry below. Any length works, from one line to a whole short story. It is
+    // heard in chunks of 3 to 8 words, split at the punctuation; each chunk counts once, in any
+    // order, and you may pause wherever you like. Turn on "Show what it heard" in Voice Casting's
+    // MCM to watch the count go up as you read.
+    //
+    // Each entry:
+    //   id            a short name, letters only
+    //   file          the text file's name
+    //   spell         "Plugin.esp|0x012FCD" to bind it to one spell (the key Voice Casting's
+    //                 incantation files use: the plugin, then the form id's last six digits, or
+    //                 three for an .esl), or "" for whichever spell you cast next
+    //   atFull        the cast when you read the whole text. Every number is a multiplier (1 = no
+    //                 change) with no upper limit; "count" is how many times the spell is cast.
+    //                 Reading part of it gives that much of the way from 1.
+    //                   magnitude  each effect's strength       duration  how long effects last
+    //                   area       area of effect, if it has one  range   how far projectiles fly
+    //                   cost       the magicka cost             experience  the skill XP
+    //   curve         1 = half read gives half the boost. 2 rewards finishing (half read gives a
+    //                 quarter); 0.5 rewards starting (half read gives about 70%).
+    //   minimum       less read than this (0 to 1) does nothing, and the reading is kept
+    //   requireWhole  true: only the whole text counts
+    //   quietSeconds  how long a silence before whenQuiet happens
+    //   whenQuiet     "keep"   the reading stays, however long you stop
+    //                 "pause"  it is set aside until you say resumeWords
+    //                 "forget" it is lost
+    //   resumeWords   say this to take a set-aside reading up again
+    //   restartWords  say this to throw the reading away and begin anew
+    //   mishapBelow, mishapChance, mishapReason
+    //                 casting with less than mishapBelow (0 to 1) read has mishapChance (0 to 1)
+    //                 of failing and losing the reading; the player sees mishapReason
+    //   enabled       false to switch an entry off
+    //
+    // Command words (resumeWords, restartWords) are ordinary words; Voice Casting's MCM has a
+    // "Command certainty" slider if they fire by accident or are ignored.
+
+    "recitations": [
+        {
+            // The opening of Edgar Allan Poe's "The Tell-Tale Heart" (1843, public domain).
+            // Replace TellTaleHeart.txt with the whole story for the full ordeal.
+            "id": "heart",
+            "file": "TellTaleHeart.txt",
+            "spell": "",
+            "atFull": { "magnitude": 10.0, "duration": 3.0, "area": 2.0, "range": 1.5, "cost": 1.0 },
+            "curve": 1.5,
+            "minimum": 0.1,
+            "quietSeconds": 60,
+            "whenQuiet": "pause",
+            "resumeWords": "the heart beats",
+            "restartWords": "the heart is still",
+            "mishapBelow": 0.0,
+            "mishapChance": 0.0
+        },
+        {
+            // A short oath: a quick, modest charge. All of it or nothing.
+            "id": "oath",
+            "file": "StormOath.txt",
+            "spell": "",
+            "atFull": { "magnitude": 3.0, "cost": 1.5 },
+            "requireWhole": true,
+            "quietSeconds": 20,
+            "whenQuiet": "forget"
+        }
+    ]
+}
