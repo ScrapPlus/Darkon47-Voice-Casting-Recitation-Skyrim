@@ -6,9 +6,11 @@
 // typed text, or from a book the character carries. They can be taught by items, need a perk, or
 // lend their power to every cast while an item is worn or carried or a perk is held.
 //
-// Kept in Data/SKSE/Plugins/VoiceCastingRecitations.json, the texts beside it in
-// Data/SKSE/Plugins/VoiceCastingRecitations/. It uses only Voice Casting's public API
-// (VoiceCastingAPI.h).
+// The recitations come from Data/SKSE/Plugins/VoiceCastingRecitations.json and from any .json
+// other mods drop into Data/SKSE/Plugins/VoiceCastingRecitations/ (the texts live there too).
+// Neither file is ever rewritten: changes made in game are kept in the save, per character. A
+// recitation added in game from typed text or a book saves its text as a new .txt beside the
+// others. It uses only Voice Casting's public API (VoiceCastingAPI.h).
 
 #include "VoiceCastingAddon.h"
 
@@ -50,65 +52,89 @@ namespace
 	};
 
 	std::vector<Recitation> g_recitations;
+	std::vector<Recitation> g_shipped;         // the shipped file and dropped-in files
+	bool                    g_edited = false;  // this character changed something: kept in the save
 	int                     g_selected = 0;
 	std::string             g_lastCast;                    // the last voice-cast spell's key
 	std::vector<std::string> g_menuFiles, g_menuBooks, g_menuSpells;  // the menus' entries as last offered
 
-	std::vector<Recitation> read_config()
+	// one entry of a file; its id is "" when it lacks an id or a text file
+	Recitation recitation_from(const nlohmann::json& item)
+	{
+		Recitation r;
+		r.id = item.value("id", "");
+		r.file = item.value("file", "");
+		if (r.id.empty() || r.file.empty()) {
+			r.id.clear();
+			return r;
+		}
+		r.spell = item.value("spell", "");
+		r.enabled = item.value("enabled", true);
+		r.quietSeconds = item.value("quietSeconds", r.quietSeconds);
+		const auto quiet = item.value("whenQuiet", "keep");
+		r.whenQuiet = quiet == "pause" ? 1 : quiet == "forget" ? 2 : 0;
+		r.resumeWords = item.value("resumeWords", "");
+		r.restartWords = item.value("restartWords", "");
+		r.minimum = item.value("minimum", r.minimum);
+		r.requireWhole = item.value("requireWhole", r.requireWhole);
+		r.curve = (std::max)(item.value("curve", r.curve), 0.05f);
+		if (const auto full = item.find("atFull"); full != item.end() && full->is_object()) {
+			r.magnitude = full->value("magnitude", 1.0f);
+			r.duration = full->value("duration", 1.0f);
+			r.area = full->value("area", 1.0f);
+			r.range = full->value("range", 1.0f);
+			r.cost = full->value("cost", 1.0f);
+			r.experience = full->value("experience", 1.0f);
+			r.count = (std::max)(full->value("count", 1), 1);
+		}
+		r.mishapBelow = item.value("mishapBelow", r.mishapBelow);
+		r.mishapChance = item.value("mishapChance", r.mishapChance);
+		r.mishapReason = item.value("mishapReason", r.mishapReason);
+		r.autoShare = item.value("autoShare", r.autoShare);
+		r.access.read(item);
+		return r;
+	}
+
+	std::vector<Recitation> parse(const nlohmann::json& a_doc)
 	{
 		std::vector<Recitation> out;
-		std::ifstream           in(kConfigPath);
-		if (!in) {
-			logs::warn("{} is missing; no recitations", kConfigPath);
-			return out;
-		}
-		try {
-			const auto doc = nlohmann::json::parse(in, nullptr, true, true);  // comments allowed
-			for (const auto& item : doc.value("recitations", nlohmann::json::array())) {
-				Recitation r;
-				r.id = item.value("id", "");
-				r.file = item.value("file", "");
-				if (r.id.empty() || r.file.empty()) {
-					continue;
-				}
-				r.spell = item.value("spell", "");
-				r.enabled = item.value("enabled", true);
-				r.quietSeconds = item.value("quietSeconds", r.quietSeconds);
-				const auto quiet = item.value("whenQuiet", "keep");
-				r.whenQuiet = quiet == "pause" ? 1 : quiet == "forget" ? 2 : 0;
-				r.resumeWords = item.value("resumeWords", "");
-				r.restartWords = item.value("restartWords", "");
-				r.minimum = item.value("minimum", r.minimum);
-				r.requireWhole = item.value("requireWhole", r.requireWhole);
-				r.curve = (std::max)(item.value("curve", r.curve), 0.05f);
-				if (const auto full = item.find("atFull"); full != item.end() && full->is_object()) {
-					r.magnitude = full->value("magnitude", 1.0f);
-					r.duration = full->value("duration", 1.0f);
-					r.area = full->value("area", 1.0f);
-					r.range = full->value("range", 1.0f);
-					r.cost = full->value("cost", 1.0f);
-					r.experience = full->value("experience", 1.0f);
-					r.count = (std::max)(full->value("count", 1), 1);
-				}
-				r.mishapBelow = item.value("mishapBelow", r.mishapBelow);
-				r.mishapChance = item.value("mishapChance", r.mishapChance);
-				r.mishapReason = item.value("mishapReason", r.mishapReason);
-				r.autoShare = item.value("autoShare", r.autoShare);
-				r.access.read(item);
+		for (const auto& item : a_doc.value("recitations", nlohmann::json::array())) {
+			if (auto r = recitation_from(item); !r.id.empty()) {
 				out.push_back(std::move(r));
 			}
-		} catch (const std::exception& e) {
-			logs::error("{} is not valid JSON: {}", kConfigPath, e.what());
 		}
 		return out;
 	}
 
-	void save_config()
+	// the shipped file, then every dropped-in file's recitations (an id already taken is skipped)
+	std::vector<Recitation> read_shipped()
+	{
+		std::vector<Recitation> out;
+		try {
+			std::ifstream in(kConfigPath);
+			if (in) {
+				out = parse(nlohmann::json::parse(in, nullptr, true, true));  // comments allowed
+			} else {
+				logs::warn("{} is missing; only dropped-in recitations", kConfigPath);
+			}
+		} catch (const std::exception& e) {
+			logs::error("{} is not valid JSON: {}", kConfigPath, e.what());
+		}
+		for (const auto& item : dropped_in(kTextFolder, "recitations")) {
+			auto r = recitation_from(item);
+			if (!r.id.empty() && std::ranges::none_of(out, [&](const Recitation& o) { return o.id == r.id; })) {
+				out.push_back(std::move(r));
+			}
+		}
+		return out;
+	}
+
+	json to_json(const std::vector<Recitation>& a_list)
 	{
 		json doc;
-		doc["about"] = "Voice Casting - Recitations. Edit in game: MCM, Voice Casting, Add-ons, Recitations. Texts are the .txt files in the VoiceCastingRecitations folder. atFull numbers are multipliers at the whole text read (1 = no change). Form keys are \"Plugin.esp|0x012FCD\".";
+		doc["about"] = "Voice Casting - Recitations, as one character set it in game. atFull numbers are multipliers at the whole text read (1 = no change). Form keys are \"Plugin.esp|0x012FCD\".";
 		auto& list = doc["recitations"] = json::array();
-		for (const auto& r : g_recitations) {
+		for (const auto& r : a_list) {
 			json item;
 			item["id"] = r.id;
 			item["file"] = r.file;
@@ -129,7 +155,13 @@ namespace
 			r.access.write(item);
 			list.push_back(std::move(item));
 		}
-		write_json(kConfigPath, doc);
+		return doc;
+	}
+
+	// a change made on the settings page: this character's own from now on, kept in the save
+	void save_config()
+	{
+		g_edited = true;
 	}
 
 	Recitation* find(const std::string& a_id)
@@ -177,6 +209,26 @@ namespace
 			}
 		}
 		return trouble;
+	}
+
+	// Makes a_list the recitations in use: Voice Casting listens for these and no others. Readings
+	// start over.
+	void apply(const std::vector<Recitation>& a_list)
+	{
+		for (auto& r : g_recitations) {
+			r.enabled = false;
+			listen_for(r);
+		}
+		g_recitations = a_list;
+		g_selected = std::clamp(g_selected, 0, (std::max)(static_cast<int>(g_recitations.size()) - 1, 0));
+		int listening = 0;
+		for (auto& r : g_recitations) {
+			if (const auto why = listen_for(r); !why.empty()) {
+				logs::warn("{}: {}", r.id, why);
+			}
+			listening += r.listening ? 1 : 0;
+		}
+		logs::info("{} of {} recitations listened for", listening, g_recitations.size());
 	}
 
 	// from 1 (nothing read) to a_full (all read), a_share of the way
@@ -300,7 +352,7 @@ namespace
 	void on_gain(RE::TESBoundObject* a_object)
 	{
 		for (const auto& r : g_recitations) {
-			if (r.access.teaches(a_object) && learned.insert(r.id).second) {
+			if (r.enabled && r.access.teaches(a_object) && learned.insert(r.id).second) {
 				logs::info("{} teaches the recitation {}", a_object->GetName(), r.id);
 				api->Show(std::format("{} teaches you a recitation: {}", a_object->GetName(), r.id).c_str(), "notification", 0.0f);
 			}
@@ -417,7 +469,8 @@ namespace
 		for (std::size_t i = 0; i < g_recitations.size() && i < 30; ++i) {
 			const auto& r = g_recitations[i];
 			const float read = r.listening ? api->GetRecitationProgress(r.id.c_str()) : -1.0f;
-			std::string state = !r.enabled ? "off" : !r.listening ? "not loaded" : !r.access.available(r.id) ? "not known" : std::format("{:.0f}% read", (std::max)(read, 0.0f) * 100.0f);
+			const auto  access = r.access.state(r.id);
+			std::string state = !r.enabled ? "off" : !r.listening ? "not loaded" : access == "not known" || access == "needs a perk" ? access : std::format("{:.0f}% read", (std::max)(read, 0.0f) * 100.0f);
 			if (static_cast<int>(i) == g_selected) {
 				state += " <";
 			}
@@ -438,6 +491,9 @@ namespace
 		}
 		option(a_page, "menu", "add.book", "From a book I carry", "(choose)", joined(bookNames, "(choose)"), "Makes a recitation of a book in your inventory: read its text aloud to charge a spell.");
 		option(a_page, "input", "add.text", "Typed text", "", "", "Type (or paste) a short passage: an oath, a verse. It is saved as a text file.");
+		option(a_page, "header", "", "This character's settings");
+		option(a_page, "text", "reset", "Back to the mod's settings", g_edited ? "changed" : "as shipped", "",
+			"Changes made here are kept in your save, for this character only; the mod's files are never changed. Select to throw this character's changes away and use the mod's recitations again (other mods' included). Text files you added stay in the folder.");
 
 		option(a_page, "column", "", "");
 		if (g_selected < 0 || g_selected >= static_cast<int>(g_recitations.size())) {
@@ -507,6 +563,12 @@ namespace
 
 		if (id.starts_with("s.")) {
 			g_selected = std::atoi(id.c_str() + 2);
+			return;
+		}
+		if (id == "reset") {
+			apply(g_shipped);
+			g_edited = false;
+			say("This character uses the mod's recitations again.");
 			return;
 		}
 		if (id == "add.file") {
@@ -622,20 +684,13 @@ namespace
 			}
 		} else if (a_message->type == SKSE::MessagingInterface::kDataLoaded && api) {
 			// the game's forms are loaded: spells can be looked up, and the passages registered
-			g_recitations = read_config();
-			int listening = 0;
-			for (auto& r : g_recitations) {
-				if (const auto why = listen_for(r); !why.empty()) {
-					logs::warn("{}: {}", r.id, why);
-				}
-				listening += r.listening ? 1 : 0;
-			}
+			g_shipped = read_shipped();
+			apply(g_shipped);
 			api->AddHook(Event::kPreCast, pre_cast, nullptr, 0);
 			api->AddHook(Event::kPostCast, post_cast, nullptr, 0);
 			api->AddHook(Event::kRecitation, on_recitation, nullptr, 0);
 			api->AddHook(Event::kCommand, on_command, nullptr, 0);
 			watch_gains(on_gain);
-			logs::info("{} of {} recitations listened for", listening, g_recitations.size());
 		} else if ((a_message->type == SKSE::MessagingInterface::kPostLoadGame || a_message->type == SKSE::MessagingInterface::kNewGame) && api) {
 			scan_inventory();  // teachers already carried
 		}
@@ -646,6 +701,28 @@ SKSE_PLUGIN_LOAD(const SKSE::LoadInterface* a_skse)
 {
 	SKSE::Init(a_skse);
 	logs::info("Voice Casting - Recitations {} loaded", SKSE::GetPluginVersion().string());
+	// this character's own settings, kept in the save
+	editsToSave = [] { return g_edited ? to_json(g_recitations).dump() : std::string{}; };
+	editsLoaded = [](const std::string& a_text) {
+		if (!api) {
+			return;
+		}
+		if (a_text.empty()) {
+			if (g_edited) {
+				apply(g_shipped);
+			}
+			g_edited = false;
+			return;
+		}
+		try {
+			apply(parse(nlohmann::json::parse(a_text)));
+			g_edited = true;
+		} catch (const std::exception& e) {
+			logs::error("this save's Recitations settings are unreadable ({}); using the mod's", e.what());
+			apply(g_shipped);
+			g_edited = false;
+		}
+	};
 	keep_learned('VCRC');
 	SKSE::GetMessagingInterface()->RegisterListener(on_message);
 	return true;

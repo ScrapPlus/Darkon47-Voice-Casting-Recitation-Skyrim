@@ -1,12 +1,13 @@
 {
     // Voice Casting - Recitations. Read a passage aloud in cast mode, then cast: the more of it
-    // you read, the stronger that cast. Easiest edited in game: MCM, Voice Casting, Add-ons,
-    // Recitations (there you can also add one from a text file, typed text or a book you carry,
-    // have items teach them, and have items or perks lend their power). Editing in game rewrites
-    // this file without these notes. Edits made here apply the next time the game starts.
+    // you read, the stronger that cast. You never need to edit this file: change anything in
+    // game (MCM, Voice Casting, Add-ons, Recitations), including adding one from a text file,
+    // typed text or a book you carry. Those changes are kept in your save, for that character;
+    // this file stays as shipped and is every new character's starting point.
     //
-    // To add your own: put a plain text file in the VoiceCastingRecitations folder beside this
-    // file and add an entry below. Any length works, from one line to a whole short story. It is
+    // To add your own from another mod: put a plain text file in the VoiceCastingRecitations
+    // folder beside this file, and a .json of your own there too holding
+    // { "recitations": [ ... ] } with entries like the ones below. Any length works, from one line to a whole short story. It is
     // heard in chunks of 3 to 8 words, split at the punctuation; each chunk counts once, in any
     // order, and you may pause wherever you like. Turn on "Show what it heard" in Voice Casting's
     // MCM to watch the count go up as you read.
