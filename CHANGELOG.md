@@ -1,0 +1,39 @@
+# Voice Casting - Recitations changelog
+
+## 1.2.0
+Needs Voice Casting 0.9.6 or later (0.10.0 recommended).
+- **Your settings stay in your save.** Changes made in the MCM are kept for that character only.
+  The mod's file is never rewritten, so its notes stay and an update can't lose your changes. A
+  new character starts from the mod's recitations. "Back to the mod's settings" undoes this
+  character's changes (text files you added stay in the folder).
+- **Other mods can add recitations** by dropping their text and a .json into the
+  VoiceCastingRecitations folder, with no need to edit this mod's file.
+- **More ways to get a recitation:** learned for good from a perk, or usable only while an item
+  is carried or worn or a perk is held.
+- A recitation that is switched off is no longer taught by picking up its item.
+
+## 1.1.0
+Needs Voice Casting 0.9.6 or later.
+- **A settings page in the MCM** (Voice Casting, Add-ons, Recitations): edit every recitation and
+  see how much of each you have read.
+- **Add a recitation in game** from a text file in the folder, from typed or pasted text, or from
+  a book you carry (saved as a new text file).
+- **Choose what it charges:** one spell, whatever is in your right or left hand, or the last spell
+  you voice-cast.
+- **Recitations can be earned.** One can be taught by picking up an item, need a perk, or lend
+  part of its power to every cast by itself while an item is worn or carried or a perk is held
+  ("autoShare").
+
+## 1.0.0
+First release. Needs Voice Casting 0.9.4 or later (0.9.5 or later for stronger and longer
+casts to take effect).
+- Read a passage aloud in cast mode, then cast: the more of it you read, the stronger that cast.
+  A passage of any length is heard in short chunks, each counting once, in any order, with pauses
+  wherever you like.
+- Each recitation sets its full-strength cast (magnitude, duration, area, range, cost, number of
+  casts, experience), how reading part of it scales (curve, minimum, or only the whole text
+  counts), and what happens after a silence: keep the reading, pause it until you say its resume
+  words, or forget it. Restart words throw a reading away.
+- Optional mishaps: casting with too little read can fail and lose the reading.
+- Ships with two: the opening of Poe's "The Tell-Tale Heart" (up to ten times the magnitude;
+  pauses after a minute, "the heart beats" resumes) and a short storm oath (all or nothing).
