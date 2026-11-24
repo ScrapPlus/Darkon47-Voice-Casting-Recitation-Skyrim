@@ -463,6 +463,86 @@ namespace
 		return out;
 	}
 
+	// ---- editing a recitation's text and name (Voice Casting 0.11.0's "textarea" rows) ----
+
+	std::string g_newName;  // the name typed for the next new recitation
+
+	// Voice Casting draws "textarea" rows (multi-line text, on its Magelight / Prisma UI page) from 0.11.0
+	bool has_textarea()
+	{
+		static int known = -1;
+		if (known < 0) {
+			char buffer[32]{};
+			api->Query("version", "", buffer, sizeof(buffer));
+			int major = 0, minor = 0;
+			std::sscanf(buffer, "%d.%d", &major, &minor);
+			known = major > 0 || minor >= 11 ? 1 : 0;
+		}
+		return known == 1;
+	}
+
+	std::string read_text(const Recitation& a_r)
+	{
+		std::ifstream in(std::string(kTextFolder) + a_r.file, std::ios::binary);
+		return in ? std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()) : std::string{};
+	}
+
+	// the shipped (or dropped-in) files are never rewritten: an edited one is saved under a name of its own
+	bool shipped_file(const std::string& a_file)
+	{
+		return std::ranges::any_of(g_shipped, [&](const Recitation& s) { return _stricmp(s.file.c_str(), a_file.c_str()) == 0; });
+	}
+
+	// "" or why not; the reading starts over
+	std::string save_text(Recitation& a_r, const std::string& a_text)
+	{
+		if (plain(a_text, 1000).size() < 8) {
+			return "the text needs a few words at least";
+		}
+		std::error_code ec;
+		std::filesystem::create_directories(kTextFolder, ec);
+		if (shipped_file(a_r.file)) {
+			std::string file = plain(a_r.id) + "_edited.txt";
+			for (int n = 2; std::filesystem::exists(std::string(kTextFolder) + file, ec); ++n) {
+				file = plain(a_r.id) + "_edited" + std::to_string(n) + ".txt";
+			}
+			a_r.file = file;
+		}
+		{
+			std::ofstream out(std::string(kTextFolder) + a_r.file, std::ios::binary | std::ios::trunc);
+			if (!out) {
+				return "the file could not be written";
+			}
+			out << a_text;
+		}
+		return listen_for(a_r);
+	}
+
+	// "" or why not
+	std::string rename(Recitation& a_r, const std::string& a_name)
+	{
+		std::string id = plain(a_name);
+		std::ranges::transform(id, id.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+		if (id.empty()) {
+			return "it needs a name with letters in it";
+		}
+		if (id == a_r.id) {
+			return {};
+		}
+		if (find(id)) {
+			return "another recitation already has that name";
+		}
+		api->UnregisterRecitation(a_r.id.c_str());
+		api->UnregisterCommand(("recite.resume." + a_r.id).c_str());
+		api->UnregisterCommand(("recite.restart." + a_r.id).c_str());
+		if (learned.erase(a_r.id)) {
+			learned.insert(id);
+		}
+		a_r.id = id;
+		listen_for(a_r);
+		return {};
+	}
+
 	void build_page(Context* a_page)
 	{
 		option(a_page, "header", "", "Your recitations (select one to edit it)");
@@ -490,7 +570,13 @@ namespace
 			}
 		}
 		option(a_page, "menu", "add.book", "From a book I carry...", "(choose)", joined(bookNames, "(cancel)"), "Makes a recitation of a book in your inventory: read its text aloud to charge a spell.");
-		option(a_page, "input", "add.text", "From text I type", "", "", "Type (or paste) a short passage: an oath, a verse. It is saved as a text file.");
+		if (has_textarea()) {
+			option(a_page, "input", "add.name", "New recitation's name", g_newName, "", "A name for the recitation you write below.");
+			option(a_page, "textarea", "add.text", "Write a new one", "", "",
+				"Type or paste the passage: an oath, a verse, a whole story. Save makes it a recitation (and a text file in " + std::string(kTextFolder) + ").");
+		} else {
+			option(a_page, "input", "add.text", "From text I type", "", "", "Type (or paste) a short passage: an oath, a verse. It is saved as a text file.");
+		}
 
 		option(a_page, "header", "", "This character");
 		option(a_page, "button", "reset", "Use the mod's recitations again", g_edited ? "changed here" : "as shipped",
@@ -504,7 +590,12 @@ namespace
 		}
 		const auto& r = g_recitations[g_selected];
 		option(a_page, "header", "", "Editing " + r.id);
+		option(a_page, "input", "e.name", "Name", r.id, "", "What it is called here. Letters and digits.");
 		option(a_page, "info", "", "Text file", r.file, "", "In " + std::string(kTextFolder) + ".");
+		if (has_textarea()) {
+			option(a_page, "textarea", "e.text", "The text", read_text(r), "",
+				"Change the words and save: the reading starts over. A text that came with a mod is saved as a copy of its own; the original is kept.");
+		}
 		option(a_page, "toggle", "e.enabled", "Listened for", r.enabled ? "1" : "0", "", "Off: reading it aloud does nothing.");
 
 		// which spell it charges: any, or one the player has to hand
@@ -596,17 +687,34 @@ namespace
 					return;
 				}
 			}
+		} else if (id == "add.name") {
+			g_newName = value;
+			return;
 		} else if (id == "add.text") {
 			if (plain(value).size() < 8) {
 				say("Type a passage of a few words at least.");
 				return;
 			}
-			if (const auto why = add_text("Typed", value); !why.empty()) {
+			const auto name = g_newName.empty() ? std::string("Typed") : g_newName;
+			if (const auto why = add_text(name, value); !why.empty()) {
 				say("That text can't be used: " + why + ".");
 				return;
 			}
+			g_newName.clear();
+			say("Added. It is selected on the right: choose the spell it strengthens and how strong it is.");
 		} else if (!r) {
 			return;
+		} else if (id == "e.name") {
+			if (const auto why = rename(*r, value); !why.empty()) {
+				say("Not renamed: " + why + ".");
+				return;
+			}
+		} else if (id == "e.text") {
+			if (const auto why = save_text(*r, value); !why.empty() && !r->listening) {
+				say("Not saved: " + why + ".");
+				return;
+			}
+			say("Saved. The reading starts over.");
 		} else if (id == "e.enabled") {
 			r->enabled = on;
 			relisten = true;

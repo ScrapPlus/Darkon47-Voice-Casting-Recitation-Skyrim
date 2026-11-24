@@ -2,6 +2,11 @@
 
 ## 1.3.0
 A cleaner settings page (Voice Casting's MCM, Add-ons, or its Magelight / Prisma UI page).
+- **Write and edit recitations in game** (Voice Casting 0.11.0's Magelight / Prisma UI page):
+  "Write a new one" takes a whole passage, with a name of its own; a selected recitation's text can
+  be changed and saved (the reading starts over). A text that came with a mod is saved as a copy
+  (`<name>_edited.txt`); the original stays. In the MCM, only short texts can be edited this way.
+- **Rename a recitation** ("Name"); what a character has learned goes with it.
 - Your recitations first; select one to edit it on the right, where it is marked "editing".
 - Clearer names: "Strengthens" (the next spell you voice-cast, or one spell), "Reward curve",
   "Pause before it lapses", "After that pause, the reading is Kept / Set aside / Lost", "Words to
