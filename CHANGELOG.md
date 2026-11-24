@@ -1,5 +1,15 @@
 # Voice Casting - Recitations changelog
 
+## 1.3.0
+A cleaner settings page (Voice Casting's MCM, Add-ons, or its Magelight / Prisma UI page).
+- Your recitations first; select one to edit it on the right, where it is marked "editing".
+- Clearer names: "Strengthens" (the next spell you voice-cast, or one spell), "Reward curve",
+  "Pause before it lapses", "After that pause, the reading is Kept / Set aside / Lost", "Words to
+  resume", "Words to start over", "Risky below", and the text file it reads.
+- "Who can use it" says who can use it right now, and each limit reads as what it does; what is
+  set is listed under it with Remove.
+- Starting a reading over, deleting a recitation and going back to the mod's settings ask first.
+
 ## 1.2.0
 Needs Voice Casting 0.9.6 or later (0.10.0 recommended).
 - **Your settings stay in your save.** Changes made in the MCM are kept for that character only.

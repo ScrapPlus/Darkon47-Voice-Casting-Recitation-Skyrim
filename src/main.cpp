@@ -465,21 +465,21 @@ namespace
 
 	void build_page(Context* a_page)
 	{
-		option(a_page, "header", "", "Recitations (select one to edit it)");
+		option(a_page, "header", "", "Your recitations (select one to edit it)");
 		for (std::size_t i = 0; i < g_recitations.size() && i < 30; ++i) {
 			const auto& r = g_recitations[i];
 			const float read = r.listening ? api->GetRecitationProgress(r.id.c_str()) : -1.0f;
 			const auto  access = r.access.state(r.id);
 			std::string state = !r.enabled ? "off" : !r.listening ? "not loaded" : access == "not known" || access == "needs a perk" ? access : std::format("{:.0f}% read", (std::max)(read, 0.0f) * 100.0f);
 			if (static_cast<int>(i) == g_selected) {
-				state += " <";
+				state += ", editing";
 			}
-			option(a_page, "text", std::format("s.{}", i), r.id, state, "", "Select to edit this recitation in the right column.");
+			option(a_page, "text", std::format("s.{}", i), r.id, state, "", "Select to edit this recitation on the right.");
 		}
 
 		option(a_page, "header", "", "Add a recitation");
 		g_menuFiles = unused_files();
-		option(a_page, "menu", "add.file", "From a text file", "(choose)", joined(g_menuFiles, "(choose)"),
+		option(a_page, "menu", "add.file", "From a text file...", "(choose)", joined(g_menuFiles, "(cancel)"),
 			std::string("Plain text files in ") + kTextFolder + " that no recitation uses yet. Drop any .txt there: a poem, an oath, a whole story.");
 		g_menuBooks.clear();
 		std::vector<std::string> bookNames;
@@ -489,11 +489,13 @@ namespace
 				bookNames.push_back(name_of(item.object));
 			}
 		}
-		option(a_page, "menu", "add.book", "From a book I carry", "(choose)", joined(bookNames, "(choose)"), "Makes a recitation of a book in your inventory: read its text aloud to charge a spell.");
-		option(a_page, "input", "add.text", "Typed text", "", "", "Type (or paste) a short passage: an oath, a verse. It is saved as a text file.");
-		option(a_page, "header", "", "This character's settings");
-		option(a_page, "text", "reset", "Back to the mod's settings", g_edited ? "changed" : "as shipped", "",
-			"Changes made here are kept in your save, for this character only; the mod's files are never changed. Select to throw this character's changes away and use the mod's recitations again (other mods' included). Text files you added stay in the folder.");
+		option(a_page, "menu", "add.book", "From a book I carry...", "(choose)", joined(bookNames, "(cancel)"), "Makes a recitation of a book in your inventory: read its text aloud to charge a spell.");
+		option(a_page, "input", "add.text", "From text I type", "", "", "Type (or paste) a short passage: an oath, a verse. It is saved as a text file.");
+
+		option(a_page, "header", "", "This character");
+		option(a_page, "button", "reset", "Use the mod's recitations again", g_edited ? "changed here" : "as shipped",
+			"Throw away every change made here for this character and use the mod's recitations (with other mods' ones)? Text files you added stay in the folder.",
+			"Changes made here are kept in your save, for this character only; the mod's files are never changed.");
 
 		option(a_page, "column", "", "");
 		if (g_selected < 0 || g_selected >= static_cast<int>(g_recitations.size())) {
@@ -501,8 +503,9 @@ namespace
 			return;
 		}
 		const auto& r = g_recitations[g_selected];
-		option(a_page, "header", "", r.id + " (" + r.file + ")");
-		option(a_page, "toggle", "e.enabled", "Enabled", r.enabled ? "1" : "0");
+		option(a_page, "header", "", "Editing " + r.id);
+		option(a_page, "info", "", "Text file", r.file, "", "In " + std::string(kTextFolder) + ".");
+		option(a_page, "toggle", "e.enabled", "Listened for", r.enabled ? "1" : "0", "", "Off: reading it aloud does nothing.");
 
 		// which spell it charges: any, or one the player has to hand
 		g_menuSpells = { "" };
@@ -519,35 +522,36 @@ namespace
 			offer(form_key(hands[RE::Actor::SlotTypes::kLeftHand]), "Left hand: ");
 		}
 		offer(g_lastCast, "Last voice cast: ");
-		option(a_page, "menu", "e.spell", "Charges", r.spell.empty() ? "Any spell" : name_of_key(r.spell), joined(spellNames, "Any spell"),
-			"The spell this recitation empowers: whichever you cast next, or one spell. The choices are the spells in your hands and the last one you voice-cast.");
-		option(a_page, "text", "e.reset", "Read so far", r.listening ? std::format("{:.0f}%", (std::max)(api->GetRecitationProgress(r.id.c_str()), 0.0f) * 100.0f) : "-", "", "Select to throw the reading away and start over.");
+		option(a_page, "menu", "e.spell", "Strengthens", r.spell.empty() ? "The next spell I voice-cast" : name_of_key(r.spell), joined(spellNames, "The next spell I voice-cast"),
+			"Which spell the reading goes to: the next one you voice-cast, or always one spell. The choices are the spells in your hands and the last one you voice-cast.");
+		option(a_page, "button", "e.reset", "Read so far", r.listening ? std::format("{:.0f}%", (std::max)(api->GetRecitationProgress(r.id.c_str()), 0.0f) * 100.0f) : "-",
+			"Throw this reading away and start from the beginning?", "Select to start the reading over.");
 
-		option(a_page, "header", "", "The cast when all of it is read");
-		slider(a_page, "e.magnitude", "Strength", r.magnitude, kMultiplier, "Each effect's magnitude. Part of the text read gives that much of the way from 1.");
-		slider(a_page, "e.duration", "Duration", r.duration, kMultiplier);
+		option(a_page, "header", "", "The cast with all of it read (1x = unchanged)");
+		slider(a_page, "e.magnitude", "Strength", r.magnitude, kMultiplier, "Each effect's magnitude. Reading part of the text gives that part of the way from 1x.");
+		slider(a_page, "e.duration", "Duration", r.duration, kMultiplier, "How long effects last.");
 		slider(a_page, "e.area", "Area", r.area, kMultiplier, "Area of effect, for spells that have one.");
 		slider(a_page, "e.range", "Range", r.range, kMultiplier, "How far projectiles fly (experimental).");
-		slider(a_page, "e.cost", "Magicka cost", r.cost, kMultiplier);
-		slider(a_page, "e.experience", "Skill experience", r.experience, kMultiplier);
-		slider(a_page, "e.count", "Casts", r.count, "1,10,1,{0}");
+		slider(a_page, "e.cost", "Magicka cost", r.cost, kMultiplier, "Below 1 makes the cast cheaper.");
+		slider(a_page, "e.experience", "Skill experience", r.experience, kMultiplier, "Experience the cast gives in its school.");
+		slider(a_page, "e.count", "Times cast", r.count, "1,10,1,{0}", "The spell is cast this many times, each paid for.");
 
-		option(a_page, "header", "", "Reading it");
-		slider(a_page, "e.curve", "Curve", r.curve, "0.25,4,0.05,{2}", "1: half read gives half the boost. 2 rewards finishing (half read gives a quarter). 0.5 rewards starting.");
+		option(a_page, "header", "", "Reading it (shares: 0.5 = half the text)");
+		slider(a_page, "e.curve", "Reward curve", r.curve, "0.25,4,0.05,{2}", "1: half read gives half the boost. 2 rewards finishing (half read gives a quarter). 0.5 rewards starting.");
 		slider(a_page, "e.minimum", "Least that counts", r.minimum, kShare, "Less read than this does nothing, and the reading is kept.");
-		option(a_page, "toggle", "e.whole", "Only the whole text counts", r.requireWhole ? "1" : "0");
-		slider(a_page, "e.quiet", "Silence before it lapses", r.quietSeconds, "0,600,5,{0} s", "How long you can stop reading before the choice below happens. 0: never.");
-		option(a_page, "menu", "e.whenquiet", "After that silence", r.whenQuiet == 1 ? "Set aside" : r.whenQuiet == 2 ? "Forgotten" : "Kept", "Kept|Set aside|Forgotten",
-			"Kept: the reading stays however long you stop. Set aside: it waits until you say the resume words. Forgotten: it is lost.");
-		option(a_page, "input", "e.resume", "Resume words", r.resumeWords, "", "Say this to take a set-aside reading up again. Ordinary words nobody says by accident.");
-		option(a_page, "input", "e.restart", "Restart words", r.restartWords, "", "Say this to throw the reading away and begin anew.");
-		slider(a_page, "e.mishapbelow", "Mishaps below", r.mishapBelow, kShare, "Casting with less than this read risks a mishap: the cast fails and the reading is lost. 0: never.");
-		slider(a_page, "e.mishapchance", "Mishap chance", r.mishapChance, kShare);
+		option(a_page, "toggle", "e.whole", "Only the whole text counts", r.requireWhole ? "1" : "0", "", "On: nothing happens until every line is read.");
+		slider(a_page, "e.quiet", "Pause before it lapses", r.quietSeconds, "0,600,5,{0} s", "How long you can stop reading before the next setting applies. 0: never.");
+		option(a_page, "menu", "e.whenquiet", "After that pause, the reading is", r.whenQuiet == 1 ? "Set aside" : r.whenQuiet == 2 ? "Lost" : "Kept", "Kept|Set aside|Lost",
+			"Kept: it waits however long you stop. Set aside: it waits until you say the resume words. Lost: you start over.");
+		option(a_page, "input", "e.resume", "Words to resume", r.resumeWords, "", "Say this to take a set-aside reading up again. Pick words nobody says by accident.");
+		option(a_page, "input", "e.restart", "Words to start over", r.restartWords, "", "Say this to throw the reading away and begin anew.");
+		slider(a_page, "e.mishapbelow", "Risky below", r.mishapBelow, kShare, "Casting with less than this read risks a mishap: the cast fails and the reading is lost. 0: never.");
+		slider(a_page, "e.mishapchance", "Chance of a mishap", r.mishapChance, kShare, "0.25 = one cast in four.");
 
 		access_rows(a_page, r.access, r.id, "recitation");
-		slider(a_page, "e.autoshare", "Share lent automatically", r.autoShare, kShare, "How much of the full effect an item or perk lends to every cast by itself (no reading needed).");
+		slider(a_page, "e.autoshare", "Share it gives by itself", r.autoShare, kShare, "How much of the full effect an item or perk above gives every cast by itself, no reading needed.");
 		option(a_page, "empty", "", "");
-		option(a_page, "text", "e.remove", "Remove this recitation", "", "", "Its text file is kept.");
+		option(a_page, "button", "e.remove", "Delete this recitation", "", "Delete " + r.id + " for this character? Its text file is kept.");
 	}
 
 	void change_page(Context* a_page)
