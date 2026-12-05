@@ -625,7 +625,7 @@ namespace
 		slider(a_page, "e.range", "Range", r.range, kMultiplier, "How far projectiles fly (experimental).");
 		slider(a_page, "e.cost", "Magicka cost", r.cost, kMultiplier, "Below 1 makes the cast cheaper.");
 		slider(a_page, "e.experience", "Skill experience", r.experience, kMultiplier, "Experience the cast gives in its school.");
-		slider(a_page, "e.count", "Times cast", r.count, "1,10,1,{0}", "The spell is cast this many times, each paid for.");
+		slider(a_page, "e.count", "Times cast", r.count, "1,40,1,{0}", "The spell is cast this many times, each paid for (0.4 s apart).");
 
 		option(a_page, "header", "", "Reading it (shares: 0.5 = half the text)");
 		slider(a_page, "e.curve", "Reward curve", r.curve, "0.25,4,0.05,{2}", "1: half read gives half the boost. 2 rewards finishing (half read gives a quarter). 0.5 rewards starting.");

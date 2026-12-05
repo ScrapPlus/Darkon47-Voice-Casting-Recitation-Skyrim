@@ -42,10 +42,74 @@
     // Command words (resumeWords, restartWords) are ordinary words; Voice Casting's MCM has a
     // "Command certainty" slider if they fire by accident or are ignored.
 
+    // Balance: a recitation is read instead of casting, often for half a minute or more, and the
+    // fight may have moved on by the time you finish. So each is worth far more than the casts you
+    // could have made in that time, and the longer it is, the more it gives. Reading times are at
+    // a steady pace, about two words a second.
     "recitations": [
         {
-            // The opening of Edgar Allan Poe's "The Tell-Tale Heart" (1843, public domain).
-            // Replace TellTaleHeart.txt with the whole story for the full ordeal.
+            // About 12 seconds. The quickest: a spell that reaches much farther and wider.
+            "id": "reach",
+            "file": "WindsReach.txt",
+            "spell": "",
+            "atFull": { "magnitude": 1.5, "area": 3.0, "range": 3.0 },
+            "curve": 1.0,
+            "minimum": 0.2,
+            "quietSeconds": 20,
+            "whenQuiet": "forget"
+        },
+        {
+            // About 15 seconds. A short oath: a quick, strong charge. All of it or nothing.
+            "id": "oath",
+            "file": "StormOath.txt",
+            "spell": "",
+            "atFull": { "magnitude": 4.0, "cost": 1.25 },
+            "requireWhole": true,
+            "quietSeconds": 20,
+            "whenQuiet": "forget"
+        },
+        {
+            // About 20 seconds. Patience: the spell costs a quarter as much and teaches four times as much.
+            "id": "patience",
+            "file": "Patience.txt",
+            "spell": "",
+            "atFull": { "magnitude": 1.5, "cost": 0.25, "experience": 4.0 },
+            "curve": 1.0,
+            "minimum": 0.2,
+            "quietSeconds": 30,
+            "whenQuiet": "keep"
+        },
+        {
+            // About 25 seconds. A vigil for wards, armours and summons: effects last eight times as long.
+            "id": "vigil",
+            "file": "Vigil.txt",
+            "spell": "",
+            "atFull": { "magnitude": 1.5, "duration": 8.0 },
+            "curve": 1.0,
+            "minimum": 0.2,
+            "quietSeconds": 45,
+            "whenQuiet": "pause",
+            "resumeWords": "the watch goes on",
+            "restartWords": "the watch is ended"
+        },
+        {
+            // About 30 seconds. Ad infinitum: the spell is cast twenty times over (0.4 s apart), each at
+            // a quarter of the cost, so twenty casts cost what five would. Half read gives about eight.
+            // A concentration spell streams once instead and gains nothing from the count.
+            "id": "infinitum",
+            "file": "AdInfinitum.txt",
+            "spell": "",
+            "atFull": { "count": 20, "cost": 0.25 },
+            "curve": 1.5,
+            "minimum": 0.25,
+            "quietSeconds": 45,
+            "whenQuiet": "pause",
+            "resumeWords": "again and again",
+            "restartWords": "the river runs dry"
+        },
+        {
+            // About 40 seconds. The opening of Edgar Allan Poe's "The Tell-Tale Heart" (1843, public
+            // domain). Put more of the story in TellTaleHeart.txt for a longer ordeal.
             "id": "heart",
             "file": "TellTaleHeart.txt",
             "spell": "",
@@ -60,14 +124,18 @@
             "mishapChance": 0.0
         },
         {
-            // A short oath: a quick, modest charge. All of it or nothing.
-            "id": "oath",
-            "file": "StormOath.txt",
+            // About a minute. The litany: one overwhelming cast. Every part read counts in full
+            // (curve 1), so a reading cut short by the fight still pays its share.
+            "id": "litany",
+            "file": "Litany.txt",
             "spell": "",
-            "atFull": { "magnitude": 3.0, "cost": 1.5 },
-            "requireWhole": true,
-            "quietSeconds": 20,
-            "whenQuiet": "forget"
+            "atFull": { "magnitude": 20.0, "duration": 4.0, "area": 3.0, "range": 2.0, "cost": 1.0 },
+            "curve": 1.0,
+            "minimum": 0.1,
+            "quietSeconds": 60,
+            "whenQuiet": "pause",
+            "resumeWords": "the litany continues",
+            "restartWords": "the litany is broken"
         }
     ]
 }

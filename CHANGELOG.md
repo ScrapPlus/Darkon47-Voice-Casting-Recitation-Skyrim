@@ -1,5 +1,22 @@
 # Voice Casting - Recitations changelog
 
+## 1.4.0
+- **Five new recitations**, and every recitation is now balanced against how long it takes to read
+  aloud (about two words a second), since you give up casting for that long and the fight may be
+  over by the time you finish:
+  - **Wind's Reach** (about 12 s): three times the area and range, a little stronger.
+  - **Patience** (about 20 s): a quarter of the magicka cost, four times the skill experience.
+  - **Vigil** (about 25 s): effects last eight times as long. For wards, armours and summons.
+  - **Ad Infinitum** (about 30 s): the spell is cast twenty times over, each at a quarter of the
+    cost. A concentration spell gains nothing from it.
+  - **Litany** (about a minute): twenty times as strong, four times as long, three times the area.
+    Every part read counts in full, so a reading cut short still pays its share.
+- **The Tell-Tale Heart** is now just its first paragraph (about 40 s, was about 1 min 30 s), at the
+  same strength. **The Storm Oath** is a little shorter and stronger (4x, was 3x).
+- "Times cast" now goes up to 40.
+- A character whose recitations were changed in game keeps them: "Use the mod's recitations again"
+  brings in the new ones.
+
 ## 1.3.0
 A cleaner settings page (Voice Casting's MCM, Add-ons, or its Magelight / Prisma UI page).
 - **Write and edit recitations in game** (Voice Casting 0.11.0's Magelight / Prisma UI page):
